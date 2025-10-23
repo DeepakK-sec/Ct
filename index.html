@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline';">
+    <title>Abuse Case Callback Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfG2gb6Qxz9pQO0XU10QbBpYrE6hHYSHbvs+rIvvU62V0g==" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg-primary: #000;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #fff;
+            --text-secondary: #a0a0a0;
+            --accent: #4a9eff;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --border: #3d3d3d;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .date-display {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: var(--text-secondary);
+        }
+
+        .required::after {
+            content: ' *';
+            color: var(--danger);
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .phone-input-group {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 8px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            opacity: 0.9;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: #fff;
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: #000;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        th {
+            background: var(--bg-tertiary);
+            font-weight: 600;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        tr:hover {
+            background: var(--bg-tertiary);
+        }
+
+        .strike-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .strike-checkbox:disabled {
+            cursor: not-allowed;
+            opacity: 0.3;
+        }
+
+        .strike-checkbox.locked {
+            cursor: not-allowed;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .export-section {
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .export-section h3 {
+            font-size: 1rem;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Abuse Case Callback Tracker</h1>
+            <div class="date-display" id="currentDate"></div>
+        </div>
+
+        <div class="card">
+            <h2>Add New Record</h2>
+            <form id="callbackForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="required">Abuse Case ID</label>
+                        <input type="text" id="abuseCaseId" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Account ID</label>
+                        <input type="text" id="accountId" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="required">Phone Number</label>
+                        <div class="phone-input-group">
+                            <select id="countryCode" required></select>
+                            <input type="tel" id="phoneNumber" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>BD POC Name (Optional)</label>
+                        <input type="text" id="bdPocName">
+                    </div>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" class="btn-primary">Add Record</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Today's Records</h2>
+            <div class="export-section">
+                <h3>Export Options</h3>
+                <div class="btn-group">
+                    <button class="btn-success" onclick="exportToExcel()">Export to Excel</button>
+                    <button class="btn-success" onclick="exportToQuip()">Export to Quip</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table id="recordsTable">
+                    <thead>
+                        <tr>
+                            <th>Abuse Case ID</th>
+                            <th>Account ID</th>
+                            <th>Phone Number</th>
+                            <th>BD POC Name</th>
+                            <th>Strike 1</th>
+                            <th>Strike 2</th>
+                            <th>Strike 3</th>
+                            <th>Time Added</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsBody"></tbody>
+                </table>
+                <div id="emptyState" class="empty-state" style="display: none;">
+                    No records for today. Add your first record above.
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Today's Summary</h2>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalRecords">0</div>
+                    <div class="stat-label">Total Records</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="strike1Count">0</div>
+                    <div class="stat-label">Strike 1</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="strike2Count">0</div>
+                    <div class="stat-label">Strike 2</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="strike3Count">0</div>
+                    <div class="stat-label">Strike 3</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DB_NAME = 'abuseCaseTrackerDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'records';
+        let db;
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    db = request.result;
+                    resolve(db);
+                };
+                
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        store.createIndex('date', 'date', { unique: false });
+                        store.createIndex('timestamp', 'timestamp', { unique: false });
+                    }
+                };
+            });
+        }
+
+        function addRecord(record) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.add(record);
+                
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function getTodayRecords() {
+            return new Promise((resolve, reject) => {
+                const today = new Date().toDateString();
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.getAll();
+                
+                request.onsuccess = () => {
+                    const records = request.result.filter(r => new Date(r.timestamp).toDateString() === today);
+                    resolve(records);
+                };
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function updateRecord(id, updates) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const getRequest = store.get(id);
+                
+                getRequest.onsuccess = () => {
+                    const record = getRequest.result;
+                    Object.assign(record, updates);
+                    const updateRequest = store.put(record);
+                    updateRequest.onsuccess = () => resolve();
+                    updateRequest.onerror = () => reject(updateRequest.error);
+                };
+                getRequest.onerror = () => reject(getRequest.error);
+            });
+        }
+
+        function sanitize(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function updateDateDisplay() {
+            const today = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').textContent = today.toLocaleDateString('en-US', options);
+        }
+
+        function populateCountryCodes() {
+            const select = document.getElementById('countryCode');
+            for (let i = 1; i <= 235; i++) {
+                const option = document.createElement('option');
+                option.value = `+${i}`;
+                option.textContent = `+${i}`;
+                select.appendChild(option);
+            }
+        }
+
+        async function updateStats() {
+            const records = await getTodayRecords();
+            document.getElementById('totalRecords').textContent = records.length;
+            document.getElementById('strike1Count').textContent = records.filter(r => r.strike1).length;
+            document.getElementById('strike2Count').textContent = records.filter(r => r.strike2).length;
+            document.getElementById('strike3Count').textContent = records.filter(r => r.strike3).length;
+        }
+
+        async function renderTable() {
+            const records = await getTodayRecords();
+            const tbody = document.getElementById('recordsBody');
+            const emptyState = document.getElementById('emptyState');
+
+            if (records.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            tbody.innerHTML = records.map(record => {
+                const time = new Date(record.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                return `
+                    <tr>
+                        <td>${sanitize(record.abuseCaseId)}</td>
+                        <td>${sanitize(record.accountId)}</td>
+                        <td>${sanitize(record.countryCode + ' ' + record.phoneNumber)}</td>
+                        <td>${sanitize(record.bdPocName || '-')}</td>
+                        <td>
+                            <input type="checkbox" 
+                                   class="strike-checkbox ${record.strike1 ? 'locked' : ''}" 
+                                   ${record.strike1 ? 'checked disabled' : ''} 
+                                   onchange="handleStrikeChange(${record.id}, 'strike1', this)">
+                        </td>
+                        <td>
+                            <input type="checkbox" 
+                                   class="strike-checkbox ${record.strike2 ? 'locked' : ''}" 
+                                   ${record.strike2 ? 'checked disabled' : ''} 
+                                   onchange="handleStrikeChange(${record.id}, 'strike2', this)">
+                        </td>
+                        <td>
+                            <input type="checkbox" 
+                                   class="strike-checkbox ${record.strike3 ? 'locked' : ''}" 
+                                   ${record.strike3 ? 'checked disabled' : ''} 
+                                   onchange="handleStrikeChange(${record.id}, 'strike3', this)">
+                        </td>
+                        <td>${time}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function handleStrikeChange(id, strikeField, checkbox) {
+            if (checkbox.checked) {
+                await updateRecord(id, { [strikeField]: true });
+                checkbox.disabled = true;
+                checkbox.classList.add('locked');
+                await updateStats();
+            }
+        }
+
+        document.getElementById('callbackForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const record = {
+                abuseCaseId: document.getElementById('abuseCaseId').value.trim(),
+                accountId: document.getElementById('accountId').value.trim(),
+                countryCode: document.getElementById('countryCode').value,
+                phoneNumber: document.getElementById('phoneNumber').value.trim(),
+                bdPocName: document.getElementById('bdPocName').value.trim(),
+                strike1: false,
+                strike2: false,
+                strike3: false,
+                timestamp: Date.now(),
+                date: new Date().toDateString()
+            };
+
+            await addRecord(record);
+            e.target.reset();
+            await renderTable();
+            await updateStats();
+        });
+
+        async function exportToExcel() {
+            const records = await getTodayRecords();
+            
+            if (records.length === 0) {
+                alert('No records to export for today');
+                return;
+            }
+
+            const data = records.map(r => ({
+                'Abuse Case ID': r.abuseCaseId,
+                'Account ID': r.accountId,
+                'Phone Number': r.countryCode + ' ' + r.phoneNumber,
+                'BD POC Name': r.bdPocName || '',
+                'Strike 1': r.strike1 ? 'Yes' : 'No',
+                'Strike 2': r.strike2 ? 'Yes' : 'No',
+                'Strike 3': r.strike3 ? 'Yes' : 'No',
+                'Time Added': new Date(r.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Today');
+            
+            const filename = `abuse_tracker_${new Date().toISOString().split('T')[0]}.xlsx`;
+            XLSX.writeFile(wb, filename);
+        }
+
+        async function exportToQuip() {
+            const records = await getTodayRecords();
+            
+            if (records.length === 0) {
+                alert('No records to export for today');
+                return;
+            }
+
+            let quipText = 'ABUSE CASE TRACKER - ' + new Date().toLocaleDateString() + '\n\n';
+            quipText += 'Abuse Case ID\tAccount ID\tPhone Number\tBD POC Name\tStrike 1\tStrike 2\tStrike 3\tTime Added\n';
+            
+            records.forEach(r => {
+                quipText += `${r.abuseCaseId}\t${r.accountId}\t${r.countryCode} ${r.phoneNumber}\t${r.bdPocName || '-'}\t${r.strike1 ? 'Yes' : 'No'}\t${r.strike2 ? 'Yes' : 'No'}\t${r.strike3 ? 'Yes' : 'No'}\t${new Date(r.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}\n`;
+            });
+
+            try {
+                await navigator.clipboard.writeText(quipText);
+                alert('Data copied to clipboard! Paste it into your Quip document.');
+            } catch (err) {
+                alert('Failed to copy to clipboard. Please try again.');
+            }
+        }
+
+        initDB().then(() => {
+            populateCountryCodes();
+            updateDateDisplay();
+            renderTable();
+            updateStats();
+        }).catch(err => {
+            console.error('Failed to initialize database:', err);
+            alert('Failed to initialize storage. Please refresh the page.');
+        });
+    </script>
+</body>
+</html>
